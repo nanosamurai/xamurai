@@ -1,0 +1,86 @@
+# Synthetic demo conversation. All people, products and figures are fictional.
+# `turns` holds the canonical text. It is the reference transcript.
+# `tts` changes only the text that Kokoro reads; see docs/demo-conversations.md.
+id: go-to-market-call
+title: "Demo: go-to-market review"
+language: en
+seed: 2202
+speakers:
+  - id: sales
+    name: Oliver
+    role: Head of Sales
+    voice: bm_george
+  - id: marketing
+    name: Maya
+    role: Head of Marketing
+    voice: bf_emma
+
+# Spoken forms and misaki phonemes ([word](/phonemes/)) for Kokoro only.
+tts:
+  logos: "[logos](/lˈQɡQz/)"
+
+# Domain terms and numbers that the replay checks in each transcript.
+terms:
+  - "Q3"
+  - "14.2 million"
+  - "ARR"
+  - "9%"
+  - "Q2"
+  - "1.2 million"
+  - "North America"
+  - "21%"
+  - "EMEA"
+  - "27%"
+  - "24%"
+  - "churn"
+  - "1.8%"
+  - "2.3%"
+  - "customer acquisition cost"
+  - "$18,400"
+  - "16 months"
+  - "Q4"
+  - "4.2 million"
+  - "3.1 times"
+  - "Pro plan"
+  - "$49"
+  - "$59"
+  - "February 1st"
+  - "12 months"
+  - "prepay"
+  - "15%"
+  - "webinar"
+  - "February 2nd"
+  - "December 4th"
+  - "FAQ"
+  - "December 11th"
+  - "December 8th"
+  - "December 18th"
+  - "CAC"
+  - "January 14th"
+
+turns:
+  - marketing: "Hi Oliver. Have you got the Q3 numbers?"
+  - sales: "I have. We closed the quarter at 14.2 million in ARR. That's up 9% on Q2."
+  - marketing: "Nice. How much of that was new business?"
+  - sales: "Net new ARR was 1.2 million. Expansion was strong, but new logos were light in North America."
+  - marketing: "What happened there?"
+  - sales: "Our win rate dropped to 21%. EMEA is at 27%, so overall we're at 24%. We lost several deals on price."
+  - marketing: "Right. And churn?"
+  - sales: "Gross revenue churn was 1.8% for the quarter, down from 2.3%. Retention is getting better."
+  - marketing: "Mm-hm. On my side, customer acquisition cost went up. We're at $18,400 per new customer, and payback is now 16 months."
+  - sales: "That's high. Which channels are driving it?"
+  - marketing: "Mostly paid search in North America. Events in EMEA are doing much better. They bring in about a third of our pipeline."
+  - sales: "Good. Speaking of pipeline, Q4 stands at 4.2 million. That's about 3.1 times our target."
+  - marketing: "That's healthy. Let's talk pricing. Are we still moving the Pro plan from $49 to $59 per seat per month?"
+  - sales: "Yes, for new customers only, from Monday, February 1st. Existing customers keep their current price for 12 months."
+  - marketing: "And the annual prepay discount?"
+  - sales: "15%. That should help in North America. The reps can't go beyond that."
+  - marketing: "Okay. For the campaign, I don't want to launch over the holidays. The EMEA webinar series starts in mid-January, and the North America paid campaign goes live on Tuesday, February 2nd, the day after the price change."
+  - sales: "That works. But the reps need the new pricing page before then."
+  - marketing: "Agreed. Let's go through the action items."
+  - sales: "I'll send finance the updated Q4 forecast by region by Friday, December 4th."
+  - marketing: "I'll draft the pricing page and the FAQ for the new plans by Friday, December 11th."
+  - sales: "I'll brief the North America team on the 15% discount limit by Tuesday, December 8th."
+  - marketing: "And I'll book the EMEA webinar dates and confirm the speakers by Friday, December 18th."
+  - sales: "Last one. We both review CAC by channel at our sync on Thursday, January 14th."
+  - marketing: "Perfect. I'll send a summary after this call."
