@@ -1,0 +1,13 @@
+# Direct dependencies of the demo conversation generator.
+# requirements.txt pins these and all transitive dependencies with hashes.
+# See docs/demo-conversations.md to update it.
+kokoro==0.9.4
+misaki[en]==0.9.4
+soundfile==0.14.0
+pyloudnorm==0.2.0
+scipy==1.18.1
+pyyaml==6.0.3
+# CPU-only PyTorch build. The default PyPI build pulls multi-GB CUDA wheels.
+torch @ https://download.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl#sha256=0955c7e3446326293f48af18fad67872fa31dee5a36a87690eb9e5be8b465be3
+# English spaCy model used by the misaki G2P. Without it, misaki downloads it at run time.
+en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
