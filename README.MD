@@ -254,6 +254,9 @@ Kafka and object-storage integration tests use Testcontainers and therefore
 require a working Docker daemon. The canonical audio fixture is
 `tests/data/test_cs.wav`; its provenance and publication consent are documented
 in `tests/data/README.md`.
+Two synthetic English conversations with two speakers each, their reference
+transcripts and their generator are described in
+[demo conversations](docs/demo-conversations.md).
 
 End-to-end stack smoke tests live with their owning environments:
 

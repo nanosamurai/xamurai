@@ -18,3 +18,13 @@ with Windows System.Speech, Microsoft David Desktop, default rate, mono
 > helps us review a recording without losing our place. Please check the words,
 > the speaker labels, and the punctuation. This sample contains no personal
 > information.
+
+`demo-conversations/` holds two synthetic English conversations with reference
+JSON files: `cardiology-consultation.wav` and `go-to-market-call.wav`.
+Kokoro-82M (`hexgrad/Kokoro-82M`, revision
+`f3ff3571791e39611d31c381e3a41a3af07b4987`) generated the speech from the
+scripts in `utilities/demo_conversations/scripts/`. The model weights and the
+voices `af_heart`, `am_michael`, `bf_emma` and `bm_george` are licensed under
+Apache-2.0, which allows public use of the generated audio. The scripts are
+fictional. The recordings contain no real voice, person, patient or company.
+See [demo conversations](../../docs/demo-conversations.md).
