@@ -26,6 +26,7 @@ class ModelConfig(ctypes.Structure):
         ("size", ctypes.c_size_t),
         ("path", ctypes.c_char_p),
         ("name", ctypes.c_char_p),
+        ("offline_attention_radius", ctypes.c_int32),
     ]
 
 
