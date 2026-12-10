@@ -8,6 +8,31 @@ from nemotron_rtservice.native import NativeSession, SpeakerWord
 from nemo_speech_native import RecognitionOptions
 
 
+@pytest.mark.parametrize("slots", [1, 4, 16])
+def test_admission_limit_configures_shared_recognizer_batching(monkeypatch, slots):
+    monkeypatch.setenv("NEMOTRON_DIARIZATION", "false")
+    library = Mock()
+    monkeypatch.setattr(native.nemo, "load_library", lambda: library)
+    monkeypatch.setattr(native.nemo, "verified_model_path", lambda *args: "model.gguf")
+
+    def create(config, handle):
+        config = ctypes.cast(config, ctypes.POINTER(native.nemo.RecognizerConfig)).contents
+        batching = config.batching.contents
+        assert bool(batching.enable) == (slots > 1)
+        assert batching.max_batch_size == slots
+        assert batching.state_arena_slots == slots
+        assert batching.max_queue_depth == max(4, 2 * slots)
+        ctypes.cast(handle, ctypes.POINTER(ctypes.c_void_p)).contents.value = 7
+        return 0
+
+    library.nemo_speech_asr_create.side_effect = create
+    backend = native.NativeNemotronBackend(maximum_sessions=slots)
+    try:
+        library.nemo_speech_asr_create.assert_called_once()
+    finally:
+        backend.close()
+
+
 @pytest.mark.parametrize("diarization", [False, True])
 @pytest.mark.parametrize("configured, expected", [
     (None, 2000), ("800", 800), ("3000", 3000), ("1", 1), ("30000", 30000),

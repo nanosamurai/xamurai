@@ -1,0 +1,42 @@
+# Isolated diagnostic project. See docs/nemotron-batching.md.
+services:
+  compile:
+    image: ${BATCH_COMPILER_IMAGE:-gcc:13-bookworm@sha256:923dc680fad02d5dd652b722bd0db26a616aa017d6674389bcaa6141c2e0e872}
+    entrypoint: [cc, -std=c11, -O2, -Wall, -Wextra, -Werror, -fPIC, -shared, /src/observe.c, -o, /out/observe.so, -ldl]
+    volumes:
+      - ./observe.c:/src/observe.c:ro
+      - observer:/out
+    network_mode: none
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  verify:
+    image: ghcr.io/nanosamurai/xamurai-nemotron-rtservice:sha-c3b6ee476908f7b0b13ba88a295b3b260e404863
+    entrypoint: [python, /probe/check.py]
+    environment:
+      LD_PRELOAD: /observer/observe.so:/opt/nemo-speech/lib/libggml-base.so.0
+      BATCH_FIXTURES: /fixtures
+      HF_HUB_OFFLINE: "1"
+      NEMOTRON_GPU: "0"
+      NEMOTRON_RNNT_RIGHT_CONTEXT: "6"
+      NEMOTRON_DIARIZATION: "false"
+      CUDA_CACHE_PATH: /tmp/cuda-cache
+    volumes:
+      - ./check.py:/probe/check.py:ro
+      - ../data/demo-conversations:/fixtures:ro
+      - observer:/observer:ro
+      - models:/data/huggingface:ro
+    network_mode: none
+    read_only: true
+    tmpfs: [/tmp]
+    gpus: all
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+volumes:
+  observer:
+  models:
+    external: true
+    name: ${NEMOTRON_MODEL_CACHE_VOLUME:-nanosamurai_nanosamurai_nemotron_hf_cache}

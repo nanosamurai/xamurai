@@ -349,7 +349,8 @@ ignored. See [the settings contract](docs/stream-output-selection.md#grpc-metada
   [Sortformer and enrollment guide](docs/nemotron-sortformer.md) for the
   four-speaker limit, S3 scope, thresholds, artifact pins and local validation.
 - `RT_SERVING_MAX_SESSIONS` (default `1`; values above one enable native
-  cross-session microbatching with the same number of independent cache slots)
+  cross-session microbatching with the same number of independent cache slots).
+  See the [four-stream GPU qualification](docs/nemotron-batching.md).
 
 Nemotron uses NeMo-Speech.cpp's native Silero VAD endpointing (2000 ms by
 default) so each utterance is committed independently. The pinned Silero v6.2.0

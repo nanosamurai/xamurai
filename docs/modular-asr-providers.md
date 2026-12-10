@@ -208,11 +208,12 @@ accepts only mono PCM16 at 16 kHz, bounds individual payloads to 1 MiB, bounds
 session identifiers, runs as UID 10003, disables Hugging Face telemetry, and
 does not log audio or transcript contents.
 
-`RT_SERVING_MAX_SESSIONS=1` remains the validation default. A value above one
-enables NeMo-Speech.cpp batching with `max_batch_size` and
-`state_arena_slots` equal to the admitted-session limit; no additional model
-copy or scheduler is introduced. Local Compose scales process replicas instead,
-using two one-session containers behind one DNS name for the Phase 2b proof.
+`RT_SERVING_MAX_SESSIONS=1` is the service default. A higher value enables
+NeMo-Speech.cpp batching and sets both the maximum batch width and cache slots
+to that per-process limit. The [four-stream GPU qualification](nemotron-batching.md)
+measures encoder and RNN-T graph widths with one model copy. The Phase 2b
+replica qualification used two separate one-session containers behind one
+DNS name.
 
 The Qwen profile pins `Qwen/Qwen3-ASR-0.6B` revision
 `c4468bdb552ddc559e464f6081e22dd4034f2e68` and verifies the
