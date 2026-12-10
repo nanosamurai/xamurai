@@ -106,6 +106,10 @@ jobs:
             echo "image_uri=ghcr.io/nanosamurai/${{ matrix.ghcr_repo }}:sha-${GITHUB_SHA}"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Qualify full Parakeet recordings with the candidate image on CPU
+        if: matrix.image == 'parakeet-finalizer'
+        run: docker buildx bake parakeet-finalizer --set parakeet-finalizer.target=coverage
+
       - name: Build and push image
         id: build
         run: |

@@ -33,6 +33,10 @@ RUN git init \
     && GIT_LFS_SKIP_SMUDGE=1 git submodule update --init --depth 1 ggml \
     && bash scripts/apply-ggml-patches.sh
 
+# Expose the upstream offline attention window as a size-guarded startup option.
+COPY nemo_speech_native/offline-attention.patch /tmp/offline-attention.patch
+RUN git apply /tmp/offline-attention.patch
+
 # Build only the stable ASR C ABI and the CUDA libraries it needs. The two
 # architectures cover the production T4 target (sm75) and local Blackwell
 # validation (sm120) without shipping an unused server framework.

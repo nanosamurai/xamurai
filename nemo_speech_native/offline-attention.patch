@@ -1,0 +1,74 @@
+--- a/include/nemo_speech/asr.h
++++ b/include/nemo_speech/asr.h
+@@ -64,6 +64,8 @@
+     size_t size;
+     const char* path;
+     const char* name;  // optional; NULL/"" = derived from model
++    // Positive symmetric offline attention radius in encoder frames; zero inherits the GGUF.
++    int32_t offline_attention_radius;
+ } nemo_speech_asr_model_config;
+ 
+ // Streaming execution policy (latency/throughput), not model identity.
+--- a/src/asr/c_api.cpp
++++ b/src/asr/c_api.cpp
+@@ -75,6 +75,8 @@
+             cfg.model.path = str_or_empty(m->path);
+         if (HAS_FIELD(m, nemo_speech_asr_model_config, name))
+             cfg.model.name = str_or_empty(m->name);
++        if (HAS_FIELD(m, nemo_speech_asr_model_config, offline_attention_radius))
++            cfg.model.offline_attention_radius = m->offline_attention_radius;
+     }
+     if (HAS_FIELD(c, nemo_speech_asr_recognizer_config, streaming) && c->streaming) {
+         const auto* e = c->streaming;
+--- a/src/asr/model.h
++++ b/src/asr/model.h
+@@ -37,6 +37,7 @@
+ struct ModelConfig {
+     std::string path;
+     std::string name;  // empty = derived from the model
++    int32_t offline_attention_radius = 0;
+     void Register(common::ParameterParser& p) {
+         p.Register("path", &path, "Model GGUF path");
+         p.Register("name", &name, "Model name override (default: derived from model)");
+@@ -55,7 +56,7 @@
+     // The BackendManager is borrowed for the model's lifetime.
+     static std::unique_ptr<AsrModel> load(
+         ggml_runtime::BackendManager& bm, const std::string& model_path,
+-        const BatchingConfig& batching = {});
++        const BatchingConfig& batching = {}, int32_t offline_attention_radius = 0);
+ 
+     virtual HeadKind head_kind() const = 0;
+ 
+--- a/src/asr/recognizer.cpp
++++ b/src/asr/recognizer.cpp
+@@ -94,7 +94,7 @@
+         cfg_.streaming.ctc_right_padding < 0.0f)
+         throw std::invalid_argument(
+             "invalid streaming geometry: chunk_size must be > 0 and paddings must be >= 0");
+-    model_ = AsrModel::load(*bm_, cfg_.model.path, cfg_.batching);
++    model_ = AsrModel::load(*bm_, cfg_.model.path, cfg_.batching, cfg_.model.offline_attention_radius);
+     model_name_ = cfg_.model.name.empty() ? model_->model_name() : cfg_.model.name;
+     // Self-punctuating models must bypass the separate PnC model.
+     postproc_ = std::make_unique<postproc::Postprocessor>(
+--- a/src/asr/model.cpp
++++ b/src/asr/model.cpp
+@@ -1301,7 +1301,7 @@
+ std::unique_ptr<AsrModel>
+ AsrModel::load(
+     ggml_runtime::BackendManager& bm, const std::string& model_path,
+-    const BatchingConfig& batching) {
++    const BatchingConfig& batching, int32_t offline_attention_radius) {
+     Common c;
+     c.loader = std::make_unique<ggml_runtime::GGUFLoader>(model_path);
+     const ggml_runtime::GGUFLoader& loader = *c.loader;
+@@ -1339,6 +1339,10 @@
+     }
+ 
+     c.enc_cfg = load_encoder_cfg(loader, c.ns);
++    if (offline_attention_radius > 0) {
++        c.enc_cfg.offline_left_ctx = offline_attention_radius;
++        c.enc_cfg.offline_right_ctx = offline_attention_radius;
++    }
+     c.fe_cfg = load_fe_cfg(loader, c.ns);
+     // Cache-aware GGUFs produced before the frontend-geometry metadata was
+     // introduced still originate from NeMo FilterbankFeatures. Recover its
