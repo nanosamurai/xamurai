@@ -42,3 +42,5 @@ utilities/*.mp4
 utilities/*.json
 *.mp4
 *.json
+!tests/data/demo-conversations/cardiology-consultation.json
+!tests/data/demo-conversations/go-to-market-call.json
