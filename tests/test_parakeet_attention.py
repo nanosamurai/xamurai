@@ -12,9 +12,13 @@ from tests.qualify_parakeet_finalizer import check_transcript
     (finalizer, "run_finalizer", 256),
     (refinement, "run_refinement", 0),
 ])
-@pytest.mark.parametrize("slots", [1, 2, 4])
+@pytest.mark.parametrize("slots", [None, 1, 2, 4])
 def test_stage_selects_native_attention(entrypoint, delivery, radius, monkeypatch, slots):
-    monkeypatch.setenv("PARAKEET_MAX_INFLIGHT", str(slots))
+    if slots is None:
+        monkeypatch.delenv("PARAKEET_MAX_INFLIGHT", raising=False)
+        slots = 1 if entrypoint is finalizer else 2
+    else:
+        monkeypatch.setenv("PARAKEET_MAX_INFLIGHT", str(slots))
     cfgs = []
     library = Mock()
 

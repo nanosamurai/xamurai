@@ -17,8 +17,8 @@ MODEL_DIGEST = "sha256:e3880d0aaaaf2c308ea2c35016b2b895c423eb3fda924c1b463d1c19b
 class Parakeet:
     """Share one ASR/diarization model pair across independent offline calls."""
 
-    def __init__(self, *, long_form=False):
-        self.max_inflight = native.bounded_int("PARAKEET_MAX_INFLIGHT", 2, 1, 8)
+    def __init__(self, *, long_form=False, default_max_inflight=1):
+        self.max_inflight = native.bounded_int("PARAKEET_MAX_INFLIGHT", default_max_inflight, 1, 8)
         self.library = native.load_library()
         model_path = native.verified_model_path(
             MODEL_ID, MODEL_FILENAME, MODEL_REVISION, MODEL_DIGEST,
