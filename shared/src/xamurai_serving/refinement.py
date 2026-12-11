@@ -6,6 +6,7 @@ import tempfile
 import time
 from contextlib import nullcontext
 from pathlib import Path
+from threading import Event
 
 import numpy as np
 import soundfile as sf
@@ -78,13 +79,23 @@ def _run_inference_and_publish(*, job, producer, transcribe, model):
                 created_at_ns=time.time_ns(), refinement_model=model, track_id=TRACK_ID,
             )
             with tracer.start_as_current_span("kafka.produce transcripts.refined") if tracer else nullcontext():
-                delivery = []
+                delivered = Event()
+                errors = []
+                def on_delivery(error, _message):
+                    if error is not None:
+                        errors.append(error)
+                    delivered.set()
                 producer.produce(
                     topic=TOPIC_REFINED, key=job["session_id"].encode(), value=event.SerializeToString(),
                     headers=with_current_trace_context(),
-                    on_delivery=lambda error, _message: delivery.append(error),
+                    on_delivery=on_delivery,
                 )
-                if producer.flush(30) or not delivery or delivery[0] is not None:
+                # Another inference thread can serve this callback. Only this
+                # event's own delivery result releases its source offsets.
+                deadline = time.monotonic() + 30
+                while not delivered.is_set() and time.monotonic() < deadline:
+                    producer.poll(0.05)
+                if not delivered.is_set() or errors:
                     raise RuntimeError("Refinement Kafka publication was not acknowledged")
 
 
@@ -123,7 +134,7 @@ def make_producer():
     return Producer(cfg)
 
 
-def main(transcribe, *, model, stop_event=None, on_poll=None, initialize=True):
+def main(transcribe, *, model, stop_event=None, on_poll=None, initialize=True, max_inflight=1):
     """Consume selected audio using a warm pipeline returning text and segment dictionaries."""
     if initialize:
         setup_logging(default_level="INFO")
@@ -136,5 +147,5 @@ def main(transcribe, *, model, stop_event=None, on_poll=None, initialize=True):
         parse_audio_chunk=stream_pb2.AudioChunk.FromString,
         run_inference_and_publish=lambda job: _run_inference_and_publish(
             job=job, producer=producer, transcribe=transcribe, model=model),
-        stop_event=stop_event, on_poll=on_poll,
+        stop_event=stop_event, on_poll=on_poll, max_inflight=max_inflight,
     )
