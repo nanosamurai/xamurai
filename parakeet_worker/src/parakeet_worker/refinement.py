@@ -4,9 +4,9 @@ from xamurai_serving.refinement import main as run_refinement
 
 
 def main():
-    pipeline = Parakeet()
+    pipeline = Parakeet(default_max_inflight=2)
     try:
-        run_refinement(pipeline, model=MODEL_ID)
+        run_refinement(pipeline, model=MODEL_ID, max_inflight=pipeline.max_inflight)
     finally:
         pipeline.close()
 

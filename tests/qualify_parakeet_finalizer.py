@@ -48,7 +48,7 @@ def check_transcript(turns, text, segments):
 def qualify(directory):
     from parakeet_worker import finalizer
 
-    def run_fixtures(pipeline, *, model):
+    def run_fixtures(pipeline, *, model, decoupled, max_inflight):
         for name in ("cardiology-consultation", "go-to-market-call"):
             reference = json.loads((directory / (name + ".json")).read_text(encoding="utf-8"))
             text, segments = pipeline(directory / (name + ".wav"))

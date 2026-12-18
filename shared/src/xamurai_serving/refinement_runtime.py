@@ -1,4 +1,4 @@
-"""Buffer audio per tenant/session while one inference thread processes windows.
+"""Buffer audio per tenant/session and run independent sessions concurrently.
 
 The poll thread alone owns the consumer. Keep each active session's first offset
 until its idle tail and all queued windows are acknowledged. Replays can then
@@ -25,13 +25,15 @@ logger = logging.getLogger(__name__)
 
 def run_decoupled(*, consumer, topic_audio, slice_seconds, sample_rate,
                   session_idle_sec, track_id, parse_audio_chunk,
-                  run_inference_and_publish, stop_event=None, on_poll=None):
+                  run_inference_and_publish, stop_event=None, on_poll=None, max_inflight=1):
     """Run the existing audio-to-refinement loop with replay-safe commits.
 
     The inference callback must return only after Kafka acknowledges its event.
     Exceptions stop this worker without committing its unfinished session audio.
     Revocation discards local buffers; the next owner rebuilds them from Kafka.
     """
+    if not 1 <= max_inflight <= 8:
+        raise ValueError("Refinement max_inflight must be between 1 and 8")
     stop_event = stop_event or Event()
     sessions = {}
     ready = deque()
@@ -40,8 +42,8 @@ def run_decoupled(*, consumer, topic_audio, slice_seconds, sample_rate,
     caught_up = set()
     paused = set()
     queue_limit = max(1, int(os.getenv("REFINEMENT_READY_QUEUE_MAX", os.getenv("WHISPERX_READY_QUEUE_MAX", "256"))))
-    running = None
-    executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"refinement.{track_id}")
+    running = {}
+    executor = ThreadPoolExecutor(max_workers=max_inflight, thread_name_prefix=f"refinement.{track_id}")
 
     def revoke(_consumer, partitions):
         """Invalidate revoked buffers and completions without advancing offsets."""
@@ -82,16 +84,23 @@ def run_decoupled(*, consumer, topic_audio, slice_seconds, sample_rate,
     logger.info("Refinement worker started: track=%s", track_id)
     try:
         while not stop_event.is_set():
-            if running and running[1].done():
-                state, future = running
-                # A revoked owner may finish publishing, but can never commit.
-                future.result()
-                state["pending"] -= 1
-                running = None
-            while ready and running is None:
-                state, job = ready.popleft()
+            for key, (state, future) in list(running.items()):
+                if future.done():
+                    # Completion belongs to this state's assignment, even after a rebalance.
+                    future.result()
+                    state["pending"] -= 1
+                    del running[key]
+            # Keep each session's windows in order while allowing other sessions
+            # to pass a busy session. Never move a skipped window behind a later one.
+            index = 0
+            while index < len(ready) and len(running) < max_inflight:
+                state, job = ready[index]
+                if state["key"] in running:
+                    index += 1
+                    continue
+                del ready[index]
                 if sessions.get(state["key"]) is state:
-                    running = (state, executor.submit(run_inference_and_publish, job))
+                    running[state["key"]] = (state, executor.submit(run_inference_and_publish, job))
 
             now = time.monotonic()
             for key, state in list(sessions.items()):

@@ -23,7 +23,8 @@ existing group. Existing Kafka TLS, topic and tracing settings apply.
 - `REFINEMENT_SLICE_SECONDS`: default 60, overridden by the session's existing
   `x-refinement-window-sec` header.
 - `REFINEMENT_IDLE_SECONDS`: default 30; flush the short tail after input idles.
-- `REFINEMENT_READY_QUEUE_MAX`: default 256 queued windows, one inference thread.
+- `REFINEMENT_READY_QUEUE_MAX` defaults to 256 queued windows.
+- `PARAKEET_MAX_INFLIGHT` defaults to 2 independent sessions per worker (1–8). Each session's windows stay in order. On the local GPU, raising the limit from two to four gave no throughput gain.
 - Existing `WHISPERX_SLICE_SECONDS`, `WHISPERX_IDLE_SECONDS` and
   `WHISPERX_READY_QUEUE_MAX` remain fallbacks for compatibility.
 - `PARAKEET_GPU`: same GPU selection as the finalizer. No HF token is required.

@@ -1,6 +1,7 @@
 """Offline Parakeet TDT with embedded Sortformer, using the pinned native C ABI."""
 import ctypes
 import logging
+import time
 
 import numpy as np
 import soundfile as sf
@@ -14,9 +15,10 @@ MODEL_DIGEST = "sha256:e3880d0aaaaf2c308ea2c35016b2b895c423eb3fda924c1b463d1c19b
 
 
 class Parakeet:
-    """Keep one ASR/diarization model pair warm; recognize WAV inputs sequentially."""
+    """Share one ASR/diarization model pair across independent offline calls."""
 
-    def __init__(self, *, long_form=False):
+    def __init__(self, *, long_form=False, default_max_inflight=1):
+        self.max_inflight = native.bounded_int("PARAKEET_MAX_INFLIGHT", default_max_inflight, 1, 8)
         self.library = native.load_library()
         model_path = native.verified_model_path(
             MODEL_ID, MODEL_FILENAME, MODEL_REVISION, MODEL_DIGEST,
@@ -38,9 +40,15 @@ class Parakeet:
             size=ctypes.sizeof(native.DiarizationConfig), model_path=diar_path,
             left_context_frames=-1,
         )
+        batching = native.BatchingConfig(
+            size=ctypes.sizeof(native.BatchingConfig), enable=self.max_inflight > 1,
+            max_batch_size=self.max_inflight, state_arena_slots=self.max_inflight,
+            max_queue_delay_us=2_000, ingress_cohort_delay_us=1_000,
+            max_queue_depth=max(4, 2 * self.max_inflight),
+        )
         config = native.RecognizerConfig(
             size=ctypes.sizeof(native.RecognizerConfig), backend=ctypes.pointer(backend),
-            model=ctypes.pointer(model), diar=ctypes.pointer(diar),
+            model=ctypes.pointer(model), diar=ctypes.pointer(diar), batching=ctypes.pointer(batching),
         )
         self.handle = ctypes.c_void_p()
         native.check(self.library.nemo_speech_asr_create(
@@ -63,6 +71,7 @@ class Parakeet:
         # TDT detects language itself; tenant/lang never select artifacts or speaker identities.
         result = ctypes.c_void_p()
         try:
+            started = time.monotonic()
             native.check(self.library.nemo_speech_asr_recognize_f32(
                 self.handle, ctypes.byref(options),
                 samples.ctypes.data_as(ctypes.POINTER(ctypes.c_float)), samples.size, 16000,
@@ -92,7 +101,8 @@ class Parakeet:
             for segment in segments:
                 segment["text"] = " ".join(w["text"] for w in segment["words"])
             logging.getLogger(__name__).info(
-                "Parakeet completed duration_s=%.2f segments=%d", duration, len(segments))
+                "Parakeet completed duration_s=%.2f segments=%d inference_s=%.3f",
+                duration, len(segments), time.monotonic() - started)
             return text, segments
         finally:
             if result.value:

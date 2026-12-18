@@ -12,12 +12,20 @@ from tests.qualify_parakeet_finalizer import check_transcript
     (finalizer, "run_finalizer", 256),
     (refinement, "run_refinement", 0),
 ])
-def test_stage_selects_native_attention(entrypoint, delivery, radius, monkeypatch):
+@pytest.mark.parametrize("slots", [None, 1, 2, 4])
+def test_stage_selects_native_attention(entrypoint, delivery, radius, monkeypatch, slots):
+    if slots is None:
+        monkeypatch.delenv("PARAKEET_MAX_INFLIGHT", raising=False)
+        slots = 1 if entrypoint is finalizer else 2
+    else:
+        monkeypatch.setenv("PARAKEET_MAX_INFLIGHT", str(slots))
     cfgs = []
     library = Mock()
 
     def create(cfg, handle):
-        cfgs.append(cfg._obj.model.contents.offline_attention_radius)
+        batching = cfg._obj.batching.contents
+        cfgs.append((cfg._obj.model.contents.offline_attention_radius, batching.enable,
+                     batching.max_batch_size, batching.state_arena_slots))
         return 0
 
     library.nemo_speech_asr_create.side_effect = create
@@ -26,9 +34,12 @@ def test_stage_selects_native_attention(entrypoint, delivery, radius, monkeypatc
     monkeypatch.setattr(pipeline.native, "verified_model_path", files)
     with patch.object(entrypoint, delivery) as consume:
         entrypoint.main()
-    assert cfgs == [radius]
+    assert cfgs == [(radius, slots > 1, slots, slots)]
     files.assert_any_call(pipeline.MODEL_ID, pipeline.MODEL_FILENAME, pipeline.MODEL_REVISION, pipeline.MODEL_DIGEST)
     consume.assert_called_once()
+    assert consume.call_args.kwargs["max_inflight"] == slots
+    if entrypoint is finalizer:
+        assert consume.call_args.kwargs["decoupled"] == (slots > 1)
 
 
 def test_release_gate_rejects_lost_turns_even_with_a_correct_closing_word():

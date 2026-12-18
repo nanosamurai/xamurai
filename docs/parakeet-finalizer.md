@@ -4,8 +4,8 @@ The `parakeet` final track runs NVIDIA Parakeet TDT 0.6B v3 Q8 and embedded
 Sortformer v2 through the same pinned NeMo-Speech.cpp C ABI as Nemotron.
 It reuses the existing finalizer Kafka/storage loop and `SessionTranscript`.
 No additional ASR server, Python ML framework, alignment model, topic or database
-schema is needed. Inference is sequential within each worker; model weights stay
-loaded between recordings and native recognition creates fresh speaker state.
+schema is needed. Each worker keeps one recognizer warm. Independent recordings
+can share native GPU work. Each recognition call creates its own decoder and speaker state.
 
 The same pipeline also supports [semi-batch refinement](parakeet-refinement.md)
 through a separate entrypoint and consumer group.
@@ -20,6 +20,8 @@ The image uses `parakeet_worker/Dockerfile.finalizer` and the shared native base
 Run `python -m parakeet_worker.finalizer` to consume
 `recordings.finished`. The image defaults `FINALIZER_TRACK_ID=parakeet`, with
 consumer group `finalizer.parakeet`; replicas of that track share the group.
+Each finalizer processes one recording at a time by default. Set `PARAKEET_MAX_INFLIGHT` (1–8) to override this. Two single-call finalizers had the lowest p95 in the local full-recording test. Each replica loads its own model pair.
+
 `PARAKEET_GPU=0` selects the GPU (`-1` permits CPU). Existing Kafka, recording
 storage and tracing environment variables apply. Final model metadata is
 `nvidia/parakeet-tdt-0.6b-v3`. Different tracks retain the same source audio;
