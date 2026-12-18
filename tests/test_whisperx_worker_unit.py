@@ -1,9 +1,11 @@
 import os
 from pathlib import Path
 from typing import Any, Dict, List
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
+from confluent_kafka import KafkaError
 
 # Unit tests can run without whisperx installed.
 # We will stub the lazy import mechanism.
@@ -14,19 +16,21 @@ from xamurai_serving import refinement
 
 
 class _DummyProducer:
-    def __init__(self):
+    def __init__(self, delivery):
+        self.delivery = delivery
         self.produced = []
+        self.on_delivery = None
 
-    def produce(self, *, topic, key, value, headers=None, on_delivery=None):
+    def produce(self, *, topic, key, value, headers=None, on_delivery):
         self.produced.append({"topic": topic, "key": key, "value": value, "headers": headers})
-        if on_delivery:
-            on_delivery(None, None)
-
-    def flush(self, _timeout):
-        return 0
+        self.on_delivery = on_delivery
 
     def poll(self, _timeout):
-        return None
+        if self.delivery == "timeout":
+            return 0
+        error = KafkaError(KafkaError.TOPIC_AUTHORIZATION_FAILED) if self.delivery == "error" else None
+        self.on_delivery(error, None)
+        return 1
 
 
 class DummyWhisperXModule:
@@ -297,8 +301,8 @@ def test_run_whisperx_diarized_smoke_no_diarization(monkeypatch, tmp_path):
     assert out_segments == [(0.0, 1.0, "Hello", "")]
 
 
-@pytest.mark.parametrize("publish_ok", [True, False])
-def test_run_inference_and_publish_emits_single_refined_window_event(monkeypatch, tmp_path, publish_ok):
+@pytest.mark.parametrize("delivery", ["success", "error", "timeout"])
+def test_run_inference_and_publish_emits_single_refined_window_event(monkeypatch, delivery):
     """Regression: whisperx_worker should publish ONE RefinedEvent per slice,
     with segments populated (window transcript semantics).
     """
@@ -311,7 +315,12 @@ def test_run_inference_and_publish_emits_single_refined_window_event(monkeypatch
         raising=False,
     )
 
-    producer = _DummyProducer()
+    producer = _DummyProducer(delivery)
+    if delivery == "timeout":
+        # Advance only the publisher's clock past its deadline after one empty poll.
+        clock = Mock(wraps=refinement.time)
+        clock.monotonic.side_effect = [0, 0, 31]
+        monkeypatch.setattr(refinement, "time", clock)
 
     job = {
         "session_id": "s1",
@@ -326,10 +335,10 @@ def test_run_inference_and_publish_emits_single_refined_window_event(monkeypatch
         "slice_index": 3,
     }
 
-    if not publish_ok:
-        monkeypatch.setattr(producer, "flush", lambda _timeout: 1)
+    if delivery != "success":
         with pytest.raises(RuntimeError, match="not acknowledged"):
             refinement._run_inference_and_publish(job=job, producer=producer, transcribe=transcribe, model="medium")
+        assert len(producer.produced) == 1
         return
     refinement._run_inference_and_publish(job=job, producer=producer, transcribe=transcribe, model="medium")
 

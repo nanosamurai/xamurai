@@ -36,8 +36,10 @@ They:
 - scan the complete Git history for committed secrets without injecting any
   repository secret into pull request jobs
 
-The WhisperX refinement publication tests import the pinned Kafka client from
-`requirements.ci.txt` and use a fake producer. They do not start a Kafka broker.
+The WhisperX refinement tests exercise the shared publisher with a fake Kafka
+producer. Polling delivers either a successful acknowledgment or a broker error.
+A missing callback exercises the delivery deadline. Both failure paths must
+raise before the worker can commit the input offset.
 
 The CI workflow also runs recorder integration tests against Kafka and LocalStack
 without model credentials. They verify WAV bytes, tenant/session checks, ordered
