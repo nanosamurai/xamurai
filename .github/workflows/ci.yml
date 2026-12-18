@@ -2,11 +2,6 @@ name: CI
 
 on:
   pull_request:
-    branches:
-      - enable-realtime-replica-routing
-      - master
-      - implement-lean-final-tracks
-      - validate-nemotron-realtime
   workflow_call:
 
 permissions:
@@ -40,33 +35,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg
 
       - name: Unit tests (exclude integration)
-        run: |
-          pytest -q -m "not integration" \
-            tests/test_diarization_assign_unit.py \
-            tests/test_enrollment_cache_unit.py \
-            tests/test_enrollment_audio_unit.py \
-            tests/test_model_artifact_security.py \
-            tests/test_rtservice_decode_config_unit.py \
-            tests/test_rtservice_final_segmentation_unit.py \
-            tests/test_rtservice_session_isolation_unit.py \
-            tests/test_speech_provider_integration.py \
-            tests/test_qwen_rtservice_integration.py \
-            tests/test_voxtral_realtime.py \
-            tests/test_voxtral_backend.py \
-            tests/test_nemotron_rtservice_integration.py \
-            tests/test_nemotron_native_unit.py \
-            tests/test_parakeet_attention.py \
-            tests/test_nemotron_speakers_unit.py \
-            tests/test_whisperx_worker_unit.py \
-            tests/test_whisperx_shared.py \
-            tests/test_whisperx_shared_startup.py \
-            tests/test_whisperx_alignment.py \
-            tests/test_finalization_runtime.py \
-            tests/test_finalization_concurrency.py \
-            tests/test_refinement_concurrency.py \
-            tests/test_finalization_publication.py \
-            tests/test_stream_controls_unit.py \
-            tests/test_recorder_uploads_unit.py
+        run: pytest -q -m "not integration"
 
   recorder-integration:
     name: Recorder Kafka and S3 integration

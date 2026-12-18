@@ -222,22 +222,12 @@ Generated bindings must be committed together with any contract change.
 
 ## Tests
 
-Install the lightweight CI dependencies and run the unit suite:
+Use Python 3.12 with FFmpeg on the path to run the same lightweight suite as
+[CI](.github/workflows/ci.yml). Pytest discovers the tests under `tests/`.
 
 ```bash
 python -m pip install -r requirements.ci.txt
-pytest -q -m "not integration" \
-  tests/test_diarization_assign_unit.py \
-  tests/test_enrollment_cache_unit.py \
-  tests/test_rtservice_decode_config_unit.py \
-  tests/test_rtservice_final_segmentation_unit.py \
-  tests/test_rtservice_session_isolation_unit.py \
-  tests/test_speech_provider_integration.py \
-  tests/test_qwen_rtservice_integration.py \
-  tests/test_voxtral_realtime.py \
-  tests/test_voxtral_backend.py \
-  tests/test_nemotron_rtservice_integration.py \
-  tests/test_stream_controls_unit.py
+pytest -q -m "not integration"
 ```
 
 The integration requirements are split by ML stack:
