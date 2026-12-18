@@ -5,15 +5,15 @@ services. Full-stack orchestration, infrastructure provisioning, and
 environment-specific release configuration are intentionally outside this
 repository.
 
-The Nemotron PR is stacked on `enable-realtime-replica-routing` while that
-prerequisite is unmerged. Lightweight CI and secret scanning also run for this
-base branch, so the provider delta keeps its review checks before retargeting
-to `master`.
-
 ## Pull request validation
 
-The lean refinement PR also receives lightweight CI and secret scanning while
-its base is `implement-lean-final-tracks`. Full-history scanning remains enabled.
+CI and Gitleaks run on pull requests to any base branch. This covers stacked
+changes while their prerequisite is still under review. The lightweight job
+uses the [same pytest command as local validation](../README.MD#tests).
+Mark tests that require external services, model downloads or heavy ML
+dependencies with `pytest.mark.integration` and defer those imports until
+the tests run so the lightweight job can collect the suite.
+
 Two exact `.gitleaksignore` fingerprints cover synthetic UUID suffixes in the
 retired `final_track_vector.json` fixture: the AWS-account-ID rule otherwise
 misidentifies their twelve-digit tails in historical commits `03a52322` and
@@ -25,10 +25,7 @@ personal GitHub account instead of naming individual private repositories. Exact
 observability-doc links that predate it; history is not rewritten, and any new
 link fails the scan.
 
-Pull requests targeting `master` or the unmerged `validate-nemotron-realtime`
-base run the lightweight CI and Gitleaks workflows. This lets the optional
-Sortformer/enrollment PR be reviewed and checked independently of its ASR base.
-They:
+The pull request workflows perform these checks.
 
 - install the pinned dependencies from `requirements.ci.txt`
 - run unit tests that do not require Kafka, model downloads, or a GPU
@@ -36,8 +33,10 @@ They:
 - scan the complete Git history for committed secrets without injecting any
   repository secret into pull request jobs
 
-The WhisperX refinement publication tests import the pinned Kafka client from
-`requirements.ci.txt` and use a fake producer. They do not start a Kafka broker.
+The WhisperX refinement tests exercise the shared publisher with a fake Kafka
+producer. Polling delivers either a successful acknowledgment or a broker error.
+A missing callback exercises the delivery deadline. Both failure paths must
+raise before the worker can commit the input offset.
 
 The CI workflow also runs recorder integration tests against Kafka and LocalStack
 without model credentials. They verify WAV bytes, tenant/session checks, ordered
