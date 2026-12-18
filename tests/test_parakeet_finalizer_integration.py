@@ -15,7 +15,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.skipif(
 def pipeline():
     from parakeet_worker.pipeline import Parakeet
 
-    model = Parakeet()
+    model = Parakeet(long_form=True)
     yield model
     model.close()
 

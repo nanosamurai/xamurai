@@ -16,7 +16,7 @@ MODEL_DIGEST = "sha256:e3880d0aaaaf2c308ea2c35016b2b895c423eb3fda924c1b463d1c19b
 class Parakeet:
     """Keep one ASR/diarization model pair warm; recognize WAV inputs sequentially."""
 
-    def __init__(self):
+    def __init__(self, *, long_form=False):
         self.library = native.load_library()
         model_path = native.verified_model_path(
             MODEL_ID, MODEL_FILENAME, MODEL_REVISION, MODEL_DIGEST,
@@ -31,6 +31,8 @@ class Parakeet:
         )
         model = native.ModelConfig(
             size=ctypes.sizeof(native.ModelConfig), path=model_path, name=MODEL_ID.encode(),
+            # NVIDIA's long-form configuration uses 256 encoder frames on either side.
+            offline_attention_radius=256 if long_form else 0,
         )
         diar = native.DiarizationConfig(
             size=ctypes.sizeof(native.DiarizationConfig), model_path=diar_path,

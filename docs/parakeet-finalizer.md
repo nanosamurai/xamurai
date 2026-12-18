@@ -42,6 +42,15 @@ each recording, including native ASR splits for long inputs.
 | Sortformer v2 Q8 | See [the shared Sortformer pins](nemotron-sortformer.md) | Verified before loading |
 
 NeMo-Speech.cpp remains pinned to `4f9676226f667d14608487df744f375db87127f8`.
+The finalizer sets the FastConformer encoder's offline attention window to 256
+frames on each side for the whole recording, following [NVIDIA's long-form
+configuration](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3#transcribing-long-form-audio).
+The small [native patch](../nemo_speech_native/offline-attention.patch) exposes
+the existing encoder setting through the C ABI's size-checked model config.
+Both published model files retain their original revision and digest checks.
+Warm read-only model caches work as before. Each recording has one decoder
+and one independent Sortformer speaker state. Refinement uses the GGUF's
+trained attention defaults for its short windows.
 Both model artifacts use CC BY 4.0; attribution is in NOTICE. Downloads require
 no HF token, execute no model-repository code, and use immutable revisions and
 content hashes. The worker runs as UID 10003, publishes no host ports and disables
@@ -51,6 +60,37 @@ leave work for replay. Temporary recording downloads are removed after each job.
 The whole waveform is loaded into memory; inference also needs model workspace.
 Qualification on short recordings does not establish unlimited recording capacity.
 Deployment memory and concurrency budgets must include both models and audio.
+
+## Whole-recording regression
+
+Full attention on the original Q8 model repeatedly produced a successful but
+incomplete transcript for the 175.16 s synthetic cardiology recording. Input
+audio remained intact. The greedy TDT decoder selected blank tokens through
+the closing six spoken turns. NVIDIA's original FP32 model reproduced that
+ending with full attention. The bounded-attention configuration recovered
+the closing exchange. The separate 149.43 s marketing recording provides a
+second independent speaker and content check.
+
+Lightweight PR tests check which native settings each entrypoint selects and
+that the coverage check rejects missing content. Before publishing the Parakeet
+finalizer, the image workflow runs both [complete demo recordings](demo-conversations.md)
+through the candidate finalizer entrypoint on CPU. Only Kafka delivery is replaced
+by the fixture loop. The check requires a closing phrase, a final word within
+2 s of the last scripted word, diarized output, whole-file word error at most
+10%, and word error at most 15% for the six closing turns. It scores against
+the known scripts. Production audio may legitimately end in silence.
+
+Run the same CPU gate locally with BuildKit and access to the pinned public
+model downloads on the first run:
+
+```sh
+docker buildx bake parakeet-finalizer --set parakeet-finalizer.target=coverage
+```
+
+The build cache stores verified models. Fixtures and test outputs stay outside
+the published image. Model changes, timing changes and runtime upgrades should
+also be qualified against additional languages, long pauses and overlapping
+speakers on the target GPU.
 
 ## Validation
 

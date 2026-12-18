@@ -4,7 +4,7 @@ from xamurai_serving.finalization import main as run_finalizer
 
 
 def main():
-    pipeline = Parakeet()
+    pipeline = Parakeet(long_form=True)
     try:
         run_finalizer(pipeline, model=MODEL_ID)
     finally:

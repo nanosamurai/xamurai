@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM nemo-speech-native
+FROM nemo-speech-native AS runtime
 USER root
 RUN /opt/venv/bin/pip install \
       "confluent-kafka==2.12.0" \
@@ -13,3 +13,14 @@ ENV PYTHONPATH=/app:/app/shared/src:/app/nemo_speech_native/src:/app/parakeet_wo
 USER 10003
 ENTRYPOINT []
 CMD ["python", "-m", "parakeet_worker.finalizer"]
+
+# Publication tests the same runtime stage that is subsequently tagged and pushed.
+# Bind mounts keep the synthetic audio and test script out of the image layers.
+FROM runtime AS coverage
+RUN --mount=type=bind,source=tests/data/demo-conversations,target=/fixtures \
+    --mount=type=bind,source=tests/qualify_parakeet_finalizer.py,target=/tmp/qualify_parakeet_finalizer.py \
+    --mount=type=cache,id=parakeet-coverage-hf,target=/data/huggingface,uid=10003,gid=10003 \
+    PARAKEET_GPU=-1 LD_LIBRARY_PATH=/usr/local/cuda/compat:/opt/nemo-speech/lib \
+    python /tmp/qualify_parakeet_finalizer.py /fixtures
+
+FROM runtime AS release
